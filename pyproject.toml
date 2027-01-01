@@ -1,0 +1,11 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings_local"
+python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+ignore = ["E501"]  # 長さは ruff format が整える。日本語の文は折らない

@@ -1,0 +1,12 @@
+{% load yen %}{% autoescape off %}{{ booking.user.name }} 様
+
+ご予約が確定しました。
+
+予約番号  {{ booking.number }}
+日時      {{ booking.starts_at|date:"Y年n月j日(D) H:i" }}〜{{ booking.ends_at|date:"H:i" }}
+メニュー  {{ booking.service_name }}
+お支払い  {{ booking.price|yen }}（支払い済み）
+
+開始の{{ hours }}時間前まで、マイページから取り消せます。代金は全額お返しします。
+
+坂道くつみがき店（見本サイトの架空の店です）{% endautoescape %}

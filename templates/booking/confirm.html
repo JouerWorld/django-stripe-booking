@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% load yen %}
+{% block title %}予約の確認｜{{ SHOP_NAME }}{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+<h1>予約の確認</h1>
+<dl class="facts-list">
+  <div><dt>メニュー</dt><dd>{{ service.name }}</dd></div>
+  <div><dt>日時</dt><dd>{{ starts_at|date:"Y年n月j日(D) H:i" }}から{{ service.duration_minutes }}分</dd></div>
+  <div><dt>お名前</dt><dd>{{ user.name }}</dd></div>
+  <div class="total"><dt>お支払い</dt><dd>{{ service.price|yen }}</dd></div>
+</dl>
+{% include "payments/_test_card.html" %}
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="at" value="{{ starts_at|date:'Y-m-d\TH:i' }}">
+  <button class="button wide">席を押さえて支払いへ進む</button>
+</form>
+<p class="sub">席は{{ hold_minutes }}分間お取りします。その間に支払いが済まないと、席は空きに戻ります。</p>
+<p><a href="{% url 'choose_time' service.pk %}?date={{ starts_at|date:'Y-m-d' }}">日時を選び直す</a></p>
+{% endblock %}

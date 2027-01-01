@@ -1,0 +1,20 @@
+{% extends "shop/base.html" %}{% load yen %}
+{% block shop %}
+<p class="sub"><a href="{% url 'shop:bookings' %}">一覧へ戻る</a></p>
+<div class="heading"><h1>予約 {{ booking.number }}</h1><p><span class="chip {{ booking.status }}">{{ booking.get_status_display }}</span></p></div>
+<div class="two">
+  <div>
+    <dl class="facts-list">
+      <div><dt>お客様</dt><dd>{{ booking.user.name }}</dd></div>
+      <div><dt>日時</dt><dd>{{ booking.starts_at|date:"Y年n月j日(D) H:i" }}〜{{ booking.ends_at|date:"H:i" }}</dd></div>
+      <div><dt>メニュー</dt><dd>{{ booking.service_name }}</dd></div>
+      <div><dt>席</dt><dd>{{ booking.seat }}</dd></div>
+      <div><dt>料金</dt><dd>{{ booking.price|yen }}</dd></div>
+      <div><dt>支払い</dt><dd>{{ payment.get_status_display|default:"なし" }}{% if payment.paid_at %}<small>（{{ payment.paid_at|date:"n/j H:i" }}）</small>{% endif %}</dd></div>
+    </dl>
+    {% if booking.on_review %}<p class="message error">{% if payment.failed_refunds %}返金が成立しませんでした。Stripeの管理画面で理由を確かめ、返金できないときは別の方法でお返ししてください。{% else %}支払われた金額が予約と違います。Stripeの管理画面で確かめてください。{% endif %}</p>{% endif %}
+    {% if can_cancel %}<form method="post" action="{% url 'shop:cancel' booking.pk %}">{% csrf_token %}<button class="button plain">{% if payment.status == "created" %}予約を取り消す{% else %}予約を取り消して返金する{% endif %}</button></form>{% endif %}
+  </div>
+  <section><h2>処理記録</h2>{% include "booking/_logs.html" %}</section>
+</div>
+{% endblock %}

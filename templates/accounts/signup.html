@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}会員登録｜{{ SHOP_NAME }}{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+<h1>会員登録</h1>
+{% include "accounts/_demo.html" %}
+{% if DEMO_MODE %}<p class="sub">登録も試せます。メールアドレスは、末尾が @example.com の架空のものを入れてください。お名前は「見本のお客様」になります。</p>{% endif %}
+<form method="post" class="form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  {% include "accounts/_fields.html" %}
+  <button class="button wide {% if DEMO_MODE %}plain{% endif %}">登録する</button>
+</form>
+{% endblock %}

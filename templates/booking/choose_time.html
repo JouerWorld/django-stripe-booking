@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load yen %}
+{% block title %}{{ service.name }}の日時を選ぶ｜{{ SHOP_NAME }}{% endblock %}
+{% block content %}
+<div class="with-tin">
+  {% include "booking/_tin.html" %}
+  <div>
+    <h1>{{ service.name }}</h1>
+    <p>{{ service.description }}</p>
+    <p class="price">{{ service.price|yen }}<small>（{{ service.duration_minutes }}分、税込）</small></p>
+  </div>
+</div>
+<h2>日にち</h2>
+<ol class="days">
+  {% for day, is_open in days %}
+  <li>{% if is_open %}<a href="?date={{ day|date:'Y-m-d' }}#times" {% if day == chosen %}aria-current="date"{% endif %}><small>{{ day|date:"n/" }}</small>{{ day|date:"j" }}<small>{{ day|date:"D" }}</small></a>
+  {% else %}<span title="休業"><small>{{ day|date:"n/" }}</small>{{ day|date:"j" }}<small>休み</small></span>{% endif %}</li>
+  {% endfor %}
+</ol>
+<h2 id="times">{{ chosen|date:"n月j日(D)" }}の開始時刻</h2>
+{% if starts %}
+<ul class="times">
+  {% for s in starts %}
+  <li>{% if s.free_seats %}<a href="{% url 'confirm' service.pk %}?at={{ s.at|date:'Y-m-d\TH:i' }}">{{ s.at|date:"H:i" }}<small>{% if s.free_seats == 1 %}残り1席{% else %}空きあり{% endif %}</small></a>
+  {% else %}<span>{{ s.at|date:"H:i" }}<small>満席</small></span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">この日に始められる時間は、もうありません。別の日を選んでください。</p>
+{% endif %}
+{% endblock %}

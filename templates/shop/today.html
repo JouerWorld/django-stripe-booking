@@ -1,0 +1,25 @@
+{% extends "shop/base.html" %}{% load yen %}
+{% block shop %}
+<div class="heading">
+  <h1>{{ day|date:"n月j日(D)" }}</h1>
+  <p>{{ count }}件、確定 {{ total|yen }}</p>
+  <p class="move"><a href="?date={{ previous|date:'Y-m-d' }}">前の日</a><a href="{% url 'shop:today' %}">今日</a><a href="?date={{ next|date:'Y-m-d' }}">次の日</a></p>
+</div>
+{% if refunding or review or failed_events %}
+<div class="message error">
+  {% if review %}<p>支払いの確認が必要な予約があります。{% for p in review %}<a href="{% url 'shop:booking' p.booking.pk %}">{{ p.booking.number }}</a> {% endfor %}</p>{% endif %}
+  {% if refunding %}<p>返金が終わっていない予約があります。{% for p in refunding %}<a href="{% url 'shop:booking' p.booking.pk %}">{{ p.booking.number }}</a> {% endfor %}</p>{% endif %}
+  {% if failed_events %}<p>処理に失敗し、再送を待っている通知が{{ failed_events }}件あります。</p>{% endif %}
+</div>
+{% endif %}
+<div class="seats">
+  {% for seat, bookings in seats %}
+  <section>
+    <h2>{{ seat }}</h2>
+    {% for b in bookings %}
+    <a class="slot {{ b.status }}" href="{% url 'shop:booking' b.pk %}"><span class="time">{{ b.starts_at|date:"H:i" }}<small>〜{{ b.ends_at|date:"H:i" }}</small></span><span><b>{{ b.user.name }}</b>{{ b.service_name }}</span>{% if b.status == "pending" %}<em>支払い待ち</em>{% endif %}</a>
+    {% empty %}<p class="empty">予約はありません。</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

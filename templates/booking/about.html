@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}この見本について｜{{ SHOP_NAME }}{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+<h1>この見本について</h1>
+<p>店舗向けの予約サイトを作れることを示すために、自主制作した見本です。実際の店から受注したものではありません。店名、メニュー、予約はすべて架空です。</p>
+<h2>試せること</h2>
+<ol class="steps">
+  <li><strong>お客様として予約する</strong><p>会員登録をしなくても、見本用の入口からすぐに試せます。実在のメールアドレスは要りません。</p>
+    <form method="post" action="{% url 'demo_login' 'customer' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'home' %}"><button class="button">お客様として試す</button></form></li>
+  <li><strong>支払いのトラブルを起こしてみる</strong>{% if STRIPE_ON %}<p>支払い画面で入れるテスト用のカード番号を替えると、別の状況になります。</p>
+    <dl class="facts-list">
+      <div><dt>使えない</dt><dd>4000 0000 0000 0002<br><small>Stripeの画面で断られます。席は期限まで押さえたままで、別のカード番号でやり直せます。</small></dd></div>
+      <div><dt>返金の失敗</dt><dd>4000 0000 0000 5126<br><small>支払ったあとに予約を取り消すと、いったん返金され、数分後に失敗の通知が届きます。店舗の確認待ちに変わる様子は、予約のページの処理記録で見られます。</small></dd></div>
+    </dl>{% else %}<p>支払い画面で「通知が2回届く」「通知が届かない」などを選べます。予約が二重に処理されないこと、支払いが反映されないままにならないことを、処理記録で確かめられます。</p>{% endif %}</li>
+  <li><strong>店舗の画面を見る</strong><p>今日の予約、お客様、売上、Stripeからの通知の記録を見られます。閲覧用の入口なので、取り消しなどの操作はできません。</p>
+    <form method="post" action="{% url 'demo_login' 'shop' %}">{% csrf_token %}<button class="button plain">店舗の画面を見る</button></form></li>
+</ol>
+<h2>備えている機能</h2>
+<ul class="plain-list">
+  <li>会員登録、ログイン、マイページ</li>
+  <li>空き時間の表示と予約。同じ席の同じ時刻は、同時に申し込まれても1件だけ受け付ける</li>
+  <li>Stripeでの事前の支払いと、取り消し時の全額返金</li>
+  <li>支払いの通知の重複、遅れ、不達への対処</li>
+  <li>予約の確定、取り消し、前日のお知らせのメール</li>
+  <li>店舗の画面（予約の検索とCSV出力、お客様、売上）と、メニューや営業時間の設定</li>
+</ul>
+<h2>支払いについて</h2>
+<p>{% if STRIPE_ON %}Stripeのテスト環境を使っています。お金は動きません。本物のカードは使わず、支払いの前に表示するテスト用のカード番号を入れてください。{% else %}いまはStripeにつないでおらず、支払い画面は模擬のものです。{% endif %}</p>
+{% endblock %}

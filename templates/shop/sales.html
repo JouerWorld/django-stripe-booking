@@ -1,0 +1,12 @@
+{% extends "shop/base.html" %}{% load yen %}
+{% block shop %}
+<div class="heading"><h1>売上</h1><p>返金を引いた合計 {{ total.net|yen }}（{{ total.count }}件）</p></div>
+<p class="sub">支払いを受けた日で数えています。</p>
+{% for title, column, rows in tables %}
+<h2>{{ title }}</h2>
+<div class="scroll"><table class="data">
+  <thead><tr><th>{{ column }}</th><th class="num">件数</th><th class="num">受け取り</th><th class="num">返金</th><th class="num">差し引き</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.label }}</td><td class="num">{{ r.count }}</td><td class="num">{{ r.gross|yen }}</td><td class="num">{{ r.refunds|yen }}</td><td class="num"><b>{{ r.net|yen }}</b></td></tr>{% endfor %}</tbody>
+</table></div>
+{% endfor %}
+{% endblock %}

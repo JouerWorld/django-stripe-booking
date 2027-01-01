@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}ログイン｜{{ SHOP_NAME }}{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+<h1>ログイン</h1>
+{% include "accounts/_demo.html" %}
+<form method="post" class="form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  {% include "accounts/_fields.html" %}
+  <button class="button wide {% if DEMO_MODE %}plain{% endif %}">ログイン</button>
+</form>
+<p>はじめての方は<a href="{% url 'signup' %}?next={{ next|urlencode }}">会員登録</a>へ。</p>
+{% endblock %}

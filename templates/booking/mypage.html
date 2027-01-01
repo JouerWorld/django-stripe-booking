@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load yen %}
+{% block title %}マイページ｜{{ SHOP_NAME }}{% endblock %}
+{% block content %}
+<h1>マイページ</h1>
+<p>{{ user.name }}としてログインしています。</p>
+<section>
+  <h2>これからの予約</h2>
+  {% if upcoming %}
+  <ul class="tickets">
+    {% for b in upcoming %}
+    <li class="{{ b.status }}"><a href="{% url 'booking_detail' b.public_id %}">
+      <span class="when"><b>{{ b.starts_at|date:"n/j" }}</b>{{ b.starts_at|date:"(D) H:i" }}</span>
+      <span class="what">{{ b.service_name }}<small>{{ b.price|yen }}</small></span>
+      <span class="state">{% if b.on_review %}支払いの確認中{% else %}{{ b.get_status_display }}{% endif %}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">これからの予約はありません。<a href="{% url 'home' %}#menu">メニューから予約する</a></p>
+  {% endif %}
+</section>
+{% if past %}
+<section>
+  <h2>終わった予約と取り消し</h2>
+  <div class="scroll"><table class="data">
+    <thead><tr><th>日時</th><th>メニュー</th><th>状態</th></tr></thead>
+    <tbody>{% for b in past %}<tr><td><a href="{% url 'booking_detail' b.public_id %}">{{ b.starts_at|date:"Y/n/j H:i" }}</a></td><td>{{ b.service_name }}</td><td>{% if b.status == "confirmed" %}来店済み{% else %}{{ b.get_status_display }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+<section>
+  <h2>届いたお知らせ</h2>
+  {% if DEMO_MODE %}<p class="sub">見本のため、メールは実際には送らず、ここに表示しています。</p>{% endif %}
+  {% for mail in mails %}
+  <details class="mail"><summary>{{ mail.subject }}<time>{{ mail.created_at|date:"n/j H:i" }}</time></summary><pre>{{ mail.body }}</pre></details>
+  {% empty %}<p class="empty">お知らせはまだありません。</p>{% endfor %}
+</section>
+{% endblock %}

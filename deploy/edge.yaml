@@ -1,0 +1,114 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CloudFront and WAF in front of the booking sample site. Deploy in us-east-1, the only region for CloudFront web ACLs.
+
+Parameters:
+  OriginKey:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Shared between CloudFront and the app. Same value as the ORIGIN_KEY parameter.
+  WebHost:
+    Type: String
+    Description: Host name of the function URL. Output of stack.yaml.
+  DomainName:
+    Type: String
+    Default: ""
+  CertificateArn:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^arn:aws:acm:us-east-1:[0-9]{12}:certificate/.+$"
+    Description: ACM certificate in us-east-1 for DomainName.
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref DomainName, ""]]
+
+Resources:
+  # The free flat-rate plan never charges for extra traffic. It requires a web ACL (up to 5 rules)
+  # and allows only the managed cache and origin request policies.
+  Plan:
+    Type: AWS::PricingPlanManager::Subscription
+    Properties:
+      PlanFamily: CloudFront
+      PlanTier: FREE
+      ResourceArns:
+        - !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Site}
+        - !GetAtt Firewall.Arn
+  Firewall:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Ref AWS::StackName
+      Scope: CLOUDFRONT
+      DefaultAction: { Allow: {} }
+      VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: booking-sample }
+      Rules:
+        - Name: too-many-requests
+          Priority: 0
+          Action: { Block: {} }
+          Statement:
+            RateBasedStatement: { AggregateKeyType: IP, Limit: 600, EvaluationWindowSec: 300 }
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: too-many-requests }
+        - Name: known-attackers
+          Priority: 1
+          OverrideAction: { None: {} }
+          Statement:
+            ManagedRuleGroupStatement: { VendorName: AWS, Name: AWSManagedRulesAmazonIpReputationList }
+          VisibilityConfig: { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: known-attackers }
+
+  Viewer:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub ${AWS::StackName}-viewer
+      AutoPublish: true
+      FunctionConfig: { Comment: Tell the app who is visiting which host, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        // Always overwrites what the visitor sent. The app trusts these two headers
+        function handler(event) {
+          var request = event.request;
+          request.headers['x-viewer-host'] = { value: request.headers.host.value };
+          request.headers['x-viewer-ip'] = { value: event.viewer.ip };
+          return request;
+        }
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Ref AWS::StackName
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        WebACLId: !GetAtt Firewall.Arn
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: app
+            DomainName: !Ref WebHost
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 30
+            OriginCustomHeaders:
+              - { HeaderName: X-Origin-Key, HeaderValue: !Ref OriginKey }
+        DefaultCacheBehavior:
+          TargetOriginId: app
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # Managed-AllViewerExceptHostHeader
+          FunctionAssociations:
+            - { EventType: viewer-request, FunctionARN: !GetAtt Viewer.FunctionARN }
+        CacheBehaviors:
+          # Shared by all visitors, so cookies and query strings are not passed to the app
+          - PathPattern: /static/*
+            TargetOriginId: app
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+
+Outputs:
+  SiteUrl:
+    Value: !Sub https://${Site.DomainName}

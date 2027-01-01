@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>{% block title %}{{ SHOP_NAME }}{% endblock %}</title>
+<meta name="description" content="席の予約と事前の支払いができる、靴みがき店の見本サイトです。">
+<link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+<link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">本文へ移動</a>
+{% if DEMO_MODE %}
+<p class="notice">これは見本サイトです。店もお客様も架空で、実際の支払いは発生しません。<a href="{% url 'about' %}">この見本について</a></p>
+{% endif %}
+{% block header %}
+<header class="top">
+  <a class="brand" href="{% url 'home' %}">{{ SHOP_NAME }}</a>
+  <nav aria-label="メインメニュー">
+    <a href="{% url 'home' %}#menu">メニュー</a>
+    {% if user.is_authenticated %}
+      {% if user.can_view_shop %}<a href="{% url 'shop:today' %}">店舗の画面</a>{% else %}<a href="{% url 'mypage' %}">マイページ</a>{% endif %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">ログアウト</button></form>
+    {% else %}
+      <a href="{% url 'login' %}">ログイン</a>
+    {% endif %}
+  </nav>
+</header>
+{% endblock %}
+<main id="main">
+  {% if messages %}<div class="messages" role="status">{% for m in messages %}<p class="message {{ m.level_tag }}">{{ m }}</p>{% endfor %}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="bottom">
+  <p>{{ SHOP_NAME }}は、予約サイトの見本として作った架空の店です。</p>
+</footer>
+</body>
+</html>

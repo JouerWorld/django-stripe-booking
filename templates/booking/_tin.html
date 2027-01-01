@@ -1,0 +1,17 @@
+<svg class="tin tin-{{ service.tin }}" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="up-{{ service.pk }}" d="M 34 110 A 76 76 0 0 1 186 110"/>
+    <path id="down-{{ service.pk }}" d="M 25 110 A 85 85 0 0 0 195 110"/>
+    <linearGradient id="rim-{{ service.pk }}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f5f6"/><stop offset=".32" stop-color="#9da2a8"/>
+      <stop offset=".5" stop-color="#e3e6e8"/><stop offset=".72" stop-color="#83888f"/><stop offset="1" stop-color="#c9cdd1"/>
+    </linearGradient>
+  </defs>
+  <circle cx="110" cy="110" r="108" fill="url(#rim-{{ service.pk }})"/>
+  <circle class="lid" cx="110" cy="110" r="100"/>
+  <circle class="line" cx="110" cy="110" r="94"/>
+  <circle class="line" cx="110" cy="110" r="64"/>
+  <text class="arc"><textPath href="#up-{{ service.pk }}" startOffset="50%">坂道くつみがき店</textPath></text>
+  <text class="arc"><textPath href="#down-{{ service.pk }}" startOffset="50%">所要{{ service.duration_minutes }}分</textPath></text>
+  <text class="name {% if service.name|length > 5 %}long{% endif %}" x="110" y="112">{{ service.name }}</text>
+</svg>

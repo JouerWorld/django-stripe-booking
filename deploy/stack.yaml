@@ -1,0 +1,238 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Booking sample site (Lambda, EventBridge Scheduler). edge.yaml puts CloudFront in front of it. The database is outside.
+
+Parameters:
+  AlarmEmail:
+    Type: String
+    Description: Where alarms and cost notices are sent.
+  ScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Enable after the code is uploaded and the database is migrated.
+  DeployedAt:
+    Type: String
+    Default: ""
+    Description: Changes on every deployment so that running instances are replaced and read the keys again.
+  WebConcurrency:
+    Type: Number
+    Default: 5
+    Description: Upper limit of simultaneous requests. Also limits the cost.
+  DomainName:
+    Type: String
+    Default: ""
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref DomainName, ""]]
+
+Resources:
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: app
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: [!GetAtt WebLogs.Arn, !GetAtt JobLogs.Arn]
+              - Effect: Allow
+                Action: ssm:GetParametersByPath
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/*
+
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-web
+      RetentionInDays: 14
+  JobLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-job
+      RetentionInDays: 14
+
+  # The code here is a placeholder. deploy.sh uploads the real package directly, without an S3 bucket.
+  Web:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-web
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: config.lambda_app.web
+      Role: !GetAtt AppRole.Arn
+      MemorySize: 1024
+      Timeout: 29
+      ReservedConcurrentExecutions: !Ref WebConcurrency
+      LoggingConfig: { LogGroup: !Ref WebLogs }
+      Environment:
+        Variables:
+          PARAMETER_PATH: !Sub /${AWS::StackName}
+          DEPLOYED_AT: !Ref DeployedAt
+          DEMO_MODE: "1"
+          ALLOWED_HOSTS: !If [HasDomain, !Sub ".cloudfront.net,${DomainName}", .cloudfront.net]
+      Code:
+        ZipFile: "def handler(event, context): return 'not deployed yet'"
+  Job:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-job
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: config.lambda_app.job
+      Role: !GetAtt AppRole.Arn
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      LoggingConfig: { LogGroup: !Ref JobLogs }
+      Environment:
+        Variables:
+          PARAMETER_PATH: !Sub /${AWS::StackName}
+          DEPLOYED_AT: !Ref DeployedAt
+          DEMO_MODE: "1"
+          ALLOWED_HOSTS: !If [HasDomain, !Sub ".cloudfront.net,${DomainName}", .cloudfront.net]
+      Code:
+        ZipFile: "def handler(event, context): return 'not deployed yet'"
+
+  # Anyone can call this address, but the app refuses requests that did not come through CloudFront.
+  WebUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Web.Arn
+      AuthType: NONE
+  WebUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Web.Arn
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+  WebInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt Web.Arn
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: invoke
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: [!GetAtt Web.Arn, !GetAtt Job.Arn]
+  KeepWarm:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Keep one web instance ready so that the first page opens quickly
+      ScheduleExpression: rate(5 minutes)
+      State: !Ref ScheduleState
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Web.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"warm": true}'
+        RetryPolicy: { MaximumRetryAttempts: 0 }
+  Periodic:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Reconcile payments, retry refunds, create reminders
+      ScheduleExpression: rate(5 minutes)
+      State: !Ref ScheduleState
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Job.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"command": "run_periodic"}'
+        RetryPolicy: { MaximumRetryAttempts: 0 }
+  DailyReset:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Replace the sample bookings every day
+      ScheduleExpression: cron(2 4 * * ? *)
+      ScheduleExpressionTimezone: Asia/Tokyo
+      State: !Ref ScheduleState
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt Job.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        Input: '{"command": "reset"}'
+        RetryPolicy: { MaximumRetryAttempts: 3 }
+
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{ Protocol: email, Endpoint: !Ref AlarmEmail }]
+  JobFailed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The periodic job keeps failing
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref Job }]
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+  TooManyRequests:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Far more requests than a sample site should get. Check for abuse before it costs money
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions: [{ Name: FunctionName, Value: !Ref Web }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 5000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarms]
+  # The tag "booking-sample" must be activated as a cost allocation tag in Billing. deploy.sh does it.
+  Cost:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Ref AWS::StackName
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 1, Unit: USD }
+        CostFilters: { TagKeyValue: ["user:booking-sample$1"] }
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            ThresholdType: ABSOLUTE_VALUE
+            Threshold: 0.1
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlarmEmail }]
+
+Outputs:
+  WebHost:
+    Value: !Select [2, !Split ["/", !GetAtt WebUrl.FunctionUrl]]

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load yen %}
+{% block title %}支払い（模擬画面）{% endblock %}
+{% block body_class %}checkout{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="checkout-box">
+  <div class="summary">
+    <p class="sub">支払いの模擬画面</p>
+    <p class="amount">{{ checkout.amount|yen }}</p>
+    <p>{{ booking.service_name }}<br>{{ booking.starts_at|date:"n月j日(D) H:i" }}〜</p>
+    <p class="sub">Stripeの支払い画面の代わりです。カード番号の入力欄はありません。どのように支払いが進むかを選ぶと、その状況を再現します。</p>
+    <p><a href="{{ checkout.cancel_url }}">支払わずに戻る</a></p>
+  </div>
+  <form method="post">{% csrf_token %}
+    {% if declined %}<p class="message error" role="alert">カードが使えませんでした。別の選択肢で、もう一度試せます。</p>{% endif %}
+    <button name="scenario" value="normal" class="scenario main"><strong>支払う</strong>通知が1回届き、予約が確定します。</button>
+    <h2>トラブルを再現する</h2>
+    <button name="scenario" value="twice" class="scenario"><strong>通知が2回届く</strong>同じ支払いの通知が重なっても、処理は一度だけです。</button>
+    <button name="scenario" value="lost" class="scenario"><strong>通知が届かず、画面も閉じた</strong>支払いは済んだのに、予約に反映されない状態を作ります。</button>
+    <button name="scenario" value="declined" class="scenario"><strong>カードが使えない</strong>支払いは成立せず、席は期限まで押さえたままです。</button>
+  </form>
+</div>
+{% endblock %}

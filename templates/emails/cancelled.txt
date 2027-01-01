@@ -1,0 +1,12 @@
+{% load yen %}{% autoescape off %}{{ booking.user.name }} 様
+
+ご予約を取り消しました。
+
+予約番号  {{ booking.number }}
+日時      {{ booking.starts_at|date:"Y年n月j日(D) H:i" }}
+メニュー  {{ booking.service_name }}
+返金額    {{ booking.price|yen }}
+
+返金は、カード会社の処理のあとに反映されます。
+
+坂道くつみがき店（見本サイトの架空の店です）{% endautoescape %}

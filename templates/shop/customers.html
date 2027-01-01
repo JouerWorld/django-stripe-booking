@@ -1,0 +1,9 @@
+{% extends "shop/base.html" %}{% load yen %}
+{% block shop %}
+<div class="heading"><h1>お客様</h1><p>{{ page.paginator.count }}人</p></div>
+<div class="scroll"><table class="data">
+  <thead><tr><th>お名前</th><th class="num">予約</th><th class="num">支払いの合計</th><th>最も新しい予約</th></tr></thead>
+  <tbody>{% for c in page %}<tr><td><a href="{% url 'shop:bookings' %}?q={{ c.name|urlencode }}">{{ c.name }}</a></td><td class="num">{{ c.visits }}件</td><td class="num">{{ c.spent|yen }}</td><td>{{ c.last|date:"Y/n/j(D)"|default:"なし" }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% include "shop/_pages.html" %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "shop/base.html" %}
+{% block shop %}
+<div class="heading"><h1>Stripeの通知</h1><p>新しい順に50件</p></div>
+<p class="sub">同じ通知が2回以上届いても、処理は一度だけです。失敗した通知は、Stripeからの再送で処理し直します。</p>
+<div class="scroll"><table class="data">
+  <thead><tr><th>受信</th><th>種類</th><th>イベントID</th><th class="num">届いた回数</th><th>状態</th></tr></thead>
+  <tbody>{% for e in events %}<tr><td>{{ e.received_at|date:"n/j H:i:s" }}</td><td><code>{{ e.type }}</code></td><td><code>{{ e.event_id|truncatechars:24 }}</code></td><td class="num">{{ e.deliveries }}</td><td>{{ e.get_status_display }}{% if e.error %}（{{ e.error }}）{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5">通知はまだありません。お客様の画面から予約して支払うと、ここに記録されます。</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

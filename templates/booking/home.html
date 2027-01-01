@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load yen %}
+{% block content %}
+<section class="hero">
+  <h1>靴を磨く時間を、<br>先に押さえておく。</h1>
+  <p>日時を選んで、支払いまで済ませておけます。当日は座るだけです。</p>
+</section>
+<section id="menu" aria-labelledby="menu-title">
+  <h2 id="menu-title" class="sr">メニュー</h2>
+  <ul class="tins">
+    {% for service in services %}
+    <li>
+      <a href="{% url 'choose_time' service.pk %}">
+        {% include "booking/_tin.html" %}
+        <strong>{{ service.name }}</strong>
+        <span class="price">{{ service.price|yen }}<small>（{{ service.duration_minutes }}分）</small></span>
+        <span class="desc">{{ service.description }}</span>
+        <span class="go">日時を選ぶ</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="facts">
+  <div>
+    <h2>営業時間</h2>
+    <table class="hours">{% for h in hours %}<tr><th scope="row">{{ h.get_weekday_display }}</th><td>{{ h.opens|date:"H:i" }}〜{{ h.closes|date:"H:i" }}</td></tr>{% endfor %}</table>
+    <p class="sub">載っていない曜日は定休日です。</p>
+  </div>
+  <div>
+    <h2>取り消し</h2>
+    <p>開始の{{ FREE_CANCEL_HOURS }}時間前まで、マイページから取り消せます。代金は全額お返しします。</p>
+  </div>
+  <div>
+    <h2>支払い</h2>
+    <p>予約のときにカードで支払います。カード番号は決済会社の画面で入力し、この店には届きません。</p>
+  </div>
+</section>
+{% endblock %}

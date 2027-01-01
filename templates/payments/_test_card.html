@@ -1,0 +1,10 @@
+{% if STRIPE_ON %}
+<div class="shortcut">
+  <p><strong>本物のカードは使わないでください</strong><br>次に開くのはStripeのテスト用の支払い画面です。次の内容を入れると、支払いを試せます。</p>
+  <dl class="facts-list">
+    <div><dt>カード番号</dt><dd>4242 4242 4242 4242</dd></div>
+    <div><dt>有効期限</dt><dd>先の年月（12 / 34 など）</dd></div>
+    <div><dt>コード</dt><dd>好きな3桁</dd></div>
+  </dl>
+</div>
+{% endif %}

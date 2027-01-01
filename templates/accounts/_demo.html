@@ -1,0 +1,6 @@
+{% if DEMO_MODE %}
+<div class="shortcut">
+  <p><strong>登録せずに試せます</strong><br>この見本だけの、使い捨ての利用者でログインします。</p>
+  <form method="post" action="{% url 'demo_login' 'customer' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><button class="button wide">お客様として試す</button></form>
+</div>
+{% endif %}

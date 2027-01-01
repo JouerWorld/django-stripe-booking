@@ -1,0 +1,11 @@
+{% autoescape off %}{{ booking.user.name }} 様
+
+明日のご予約のお知らせです。
+
+予約番号  {{ booking.number }}
+日時      {{ booking.starts_at|date:"Y年n月j日(D) H:i" }}〜{{ booking.ends_at|date:"H:i" }}
+メニュー  {{ booking.service_name }}
+
+磨く靴は、履いたままでも、お持ち込みでもかまいません。
+
+坂道くつみがき店（見本サイトの架空の店です）{% endautoescape %}

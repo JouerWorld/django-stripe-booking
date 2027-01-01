@@ -1,0 +1,50 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+      stripe-mock:
+        image: stripe/stripe-mock:v0.208.0
+        ports: ["12111:12111"]
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings_local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install --quiet -r requirements-dev.txt cfn-lint==1.64.0 shellcheck-py==0.12.0.1
+      - name: 書き方を点検する
+        run: ruff check . && ruff format --check .
+      - name: AWS の設定とスクリプトを点検する
+        run: |
+          cfn-lint --non-zero-exit-code error deploy/stack.yaml deploy/edge.yaml
+          shellcheck -x deploy/*.sh
+      - name: モデルとマイグレーションがそろっているか確かめる
+        run: python manage.py makemigrations --check --dry-run
+      - name: テスト（PostgreSQL、stripe-mock）
+        run: pytest -q
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          STRIPE_MOCK_URL: http://localhost:12111
+      - name: テスト（SQLite）
+        run: pytest -q

@@ -1,0 +1,5 @@
+<ol class="logs">
+  {% for entry in logs %}
+  <li class="{{ entry.level }}"><time datetime="{{ entry.at|date:'c' }}">{{ entry.at|date:"H:i:s" }}</time><span>{% if entry.level != "info" %}<b>{{ entry.get_level_display }}</b>{% endif %}{{ entry.message }}</span></li>
+  {% endfor %}
+</ol>

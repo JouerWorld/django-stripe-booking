@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load yen %}
+{% block title %}予約 {{ booking.number }}｜{{ SHOP_NAME }}{% endblock %}
+{% block body_class %}narrow{% endblock %}
+{% block content %}
+<p class="sub"><a href="{% url 'mypage' %}">マイページへ戻る</a></p>
+<h1>{% if booking.on_review %}お支払いの内容を確かめています{% elif booking.status == "confirmed" %}予約が確定しています{% elif booking.status == "pending" %}支払いを待っています{% elif booking.status == "expired" %}支払いの期限が過ぎました{% else %}この予約は取り消しました{% endif %}</h1>
+<dl class="facts-list">
+  <div><dt>予約番号</dt><dd>{{ booking.number }}</dd></div>
+  <div><dt>日時</dt><dd>{{ booking.starts_at|date:"Y年n月j日(D) H:i" }}〜{{ booking.ends_at|date:"H:i" }}</dd></div>
+  <div><dt>メニュー</dt><dd>{{ booking.service_name }}</dd></div>
+  <div><dt>席</dt><dd>{{ booking.seat }}</dd></div>
+  <div class="total"><dt>お支払い</dt><dd>{{ booking.price|yen }}<small>{% if payment %}（{{ payment.get_status_display }}）{% endif %}</small></dd></div>
+</dl>
+{% if booking.on_review %}
+  <p>店舗が確かめて、ご連絡します。もう一度お支払いいただく必要はありません。</p>
+{% elif booking.status == "pending" %}
+  {% if can_pay %}<p>{{ booking.hold_until|date:"H:i" }}までに支払いが済むと、予約が確定します。</p>{% include "payments/_test_card.html" %}{% endif %}
+  <div class="actions">
+    {% if can_pay and payment %}<a class="button" href="{{ payment.checkout_url }}">支払いへ進む</a>{% endif %}
+    <form method="post" action="{% url 'booking_check' booking.public_id %}">{% csrf_token %}<button class="button plain">支払いの状態を確かめる</button></form>
+    <form method="post" action="{% url 'booking_cancel' booking.public_id %}">{% csrf_token %}<button class="link">予約をやめる</button></form>
+  </div>
+  <p class="sub">支払ったのに確定していないときは「支払いの状態を確かめる」を押してください。押さなくても、定期処理が数分ごとに自動で確かめます。</p>
+{% elif booking.can_cancel %}
+  <form method="post" action="{% url 'booking_cancel' booking.public_id %}">{% csrf_token %}<button class="button plain">予約を取り消して返金を受ける</button></form>
+  <p class="sub">開始の{{ FREE_CANCEL_HOURS }}時間前まで取り消せます。</p>
+{% elif booking.status == "confirmed" and not booking.is_past %}
+  <p class="sub">開始まで{{ FREE_CANCEL_HOURS }}時間を切ったため、ここからは取り消せません。</p>
+{% endif %}
+{% if DEMO_MODE %}
+<section class="behind">
+  <h2>この予約の処理記録</h2>
+  <p class="sub">見本のため、普段はお客様に見せない裏側の記録も載せています。</p>
+  {% include "booking/_logs.html" %}
+</section>
+{% endif %}
+{% endblock %}
